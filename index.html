@@ -81,14 +81,14 @@ body::before{content:'';position:fixed;inset:0;background-image:url("data:image/
   box-shadow:0 8px 24px rgba(0,0,0,0.3);
 }
 .pixel-scene{
-  width:100%;height:150px;
-  background:linear-gradient(180deg,#0a0e18 0%,#111827 60%,#1a2235 100%);
+  width:100%;height:200px;
+  background:linear-gradient(180deg,#06080f 0%,#0d1220 50%,#131d30 100%);
   position:relative;
   display:flex;
   align-items:flex-end;
   justify-content:center;
   overflow:hidden;
-  padding-bottom:8px;
+  padding-bottom:4px;
 }
 /* pixel stars bg */
 .pixel-scene::before{
@@ -128,6 +128,9 @@ body::before{content:'';position:fixed;inset:0;background-image:url("data:image/
 .pixel-bar-track{height:3px;background:var(--surface3);margin-top:6px;border-radius:2px;overflow:hidden;}
 .pixel-bar-fill{height:100%;border-radius:2px;transition:width 1s cubic-bezier(.16,1,.3,1);}
 .pixel-clients{font-size:10px;color:var(--text3);margin-top:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+.pixel-del-btn{background:none;border:none;color:var(--text3);cursor:pointer;font-size:12px;padding:2px 5px;border-radius:4px;line-height:1;transition:all 0.15s;flex-shrink:0;}
+.pixel-del-btn:hover{color:var(--danger);background:rgba(239,68,68,0.12);}
 
 .table-wrap{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;}
 .table-header{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--border);flex-wrap:wrap;gap:8px;}
@@ -482,174 +485,365 @@ function shadeHex(hex,amt){
 }
 
 function drawChar(canvas, staffObj, wlData){
-  const S=3; // px per pixel cell
-  const GW=26, GH=26;
+  // 16-bit style: 2px per "pixel" cell, 48×52 grid = 96×104 canvas
+  const S=2;
+  const GW=48, GH=52;
   canvas.width=GW*S;
   canvas.height=GH*S;
   const ctx=canvas.getContext('2d');
   ctx.imageSmoothingEnabled=false;
 
-  const mainColor = staffObj.color;
-  const hairDark  = shadeHex(mainColor,-50);
-  const hairLight = shadeHex(mainColor,40);
-  const ratio     = wlData ? wlData.hrs/TH() : 0;
-  const glowCol   = ratio>0.95?'#ff4444':ratio>0.75?'#ffaa22':'#33ffaa';
-  const style     = staffObj.style||0;
-  const tasks     = wlData ? wlData.tasks.join(' ').toLowerCase() : '';
+  const mc  = staffObj.color;
+  const hD  = shadeHex(mc,-60);
+  const hM  = shadeHex(mc,-20);
+  const hL  = shadeHex(mc,50);
+  const hLL = shadeHex(mc,90);
+  const ratio = wlData ? wlData.hrs/TH() : 0;
+  const glowCol = ratio>0.95?'#ff3333':ratio>0.75?'#ffaa00':'#00ffaa';
+  const glowDim = shadeHex(glowCol,-60);
+  const style = staffObj.style||0;
+  const tasks = wlData ? wlData.tasks.join(' ').toLowerCase() : '';
 
-  const SHIRT_COLS=['#4466ff','#cc8800','#9955ff','#22aa77','#ff4499','#3388dd'];
-  const shirtCol  = SHIRT_COLS[style % SHIRT_COLS.length];
-  const SK='#f5c49a'; // skin
+  // Skin palette — 16-bit style with 3 tones
+  const SK ='#f5c49a';
+  const SKD='#d4946a';
+  const SKL='#ffdcb8';
 
-  function p(x,y,c){
+  // Shirt: richer colors with highlight/shadow tones
+  const SHIRTS=[
+    {b:'#3355ee',h:'#6688ff',s:'#1133aa'},
+    {b:'#bb7700',h:'#ffaa22',s:'#885500'},
+    {b:'#8844cc',h:'#bb77ff',s:'#552299'},
+    {b:'#119966',h:'#33ddaa',s:'#007744'},
+    {b:'#cc3377',h:'#ff77aa',s:'#991155'},
+    {b:'#2277cc',h:'#55aaff',s:'#115599'},
+  ];
+  const shirt=SHIRTS[style%SHIRTS.length];
+
+  // Desk/env colors — richer than 8-bit
+  const DESK_TOP='#2a4870';
+  const DESK_HL ='#3d6699';
+  const DESK_SH ='#152338';
+  const FLOOR   ='#131a26';
+  const FLOOR_L ='#1c2840';
+  const MON_FR  ='#0e1520';
+  const MON_FR2 ='#1a2535';
+  const CHAIR_B ='#1a3055';
+  const CHAIR_L ='#254570';
+  const CHAIR_S ='#0d1e33';
+
+  function p(x,y,c,a=1){
     if(x<0||y<0||x>=GW||y>=GH)return;
-    ctx.fillStyle=c;
-    ctx.fillRect(x*S,y*S,S,S);
+    if(a<1){
+      ctx.globalAlpha=a;
+      ctx.fillStyle=c;
+      ctx.fillRect(x*S,y*S,S,S);
+      ctx.globalAlpha=1;
+    } else {
+      ctx.fillStyle=c;
+      ctx.fillRect(x*S,y*S,S,S);
+    }
   }
   function r(x,y,w,h,c){for(let dy=0;dy<h;dy++)for(let dx=0;dx<w;dx++)p(x+dx,y+dy,c);}
-  function row(y,xs,c){xs.forEach(x=>p(x,y,c));}
+  // horizontal gradient fill
+  function rg(x,y,w,h,cL,cR){
+    for(let dx=0;dx<w;dx++){
+      const t=dx/(w-1||1);
+      const hex=lerpHex(cL,cR,t);
+      for(let dy=0;dy<h;dy++) p(x+dx,y+dy,hex);
+    }
+  }
+  // dither two colors in a rect
+  function dither(x,y,w,h,c1,c2){
+    for(let dy=0;dy<h;dy++) for(let dx=0;dx<w;dx++) p(x+dx,y+dy,(dx+dy)%2===0?c1:c2);
+  }
 
-  // --- FLOOR ---
-  r(0,23,GW,3,'#161c28');
-  row(23,[...Array(GW).keys()],'#1e2740');
+  function lerpHex(a,b,t){
+    a=a.replace('#','');b=b.replace('#','');
+    if(a.length===3)a=a.split('').map(x=>x+x).join('');
+    if(b.length===3)b=b.split('').map(x=>x+x).join('');
+    const ri=v=>parseInt(v,16);
+    const lerp=(x,y)=>Math.round(x+(y-x)*t);
+    return'#'+['0,2','2,4','4,6'].map(s=>s.split(',').map(Number)).map(([i,j])=>lerp(ri(a.slice(i,j)),ri(b.slice(i,j))).toString(16).padStart(2,'0')).join('');
+  }
 
-  // --- DESK ---
-  r(1,17,GW-2,2,'#1e3050');
-  r(1,17,GW-2,1,'#2a4268'); // highlight edge
-  r(2,19,3,4,'#172438');    // leg L
-  r(GW-5,19,3,4,'#172438'); // leg R
+  // ── FLOOR ──
+  r(0,46,GW,6,FLOOR);
+  r(0,46,GW,1,FLOOR_L);
+  // floor tiles dither
+  dither(0,47,GW,1,FLOOR,'#1a2030');
+  // floor reflection strip
+  for(let x=0;x<GW;x++) p(x,48,'#ffffff',0.03);
 
-  // --- MONITOR ---
-  r(8,8,11,9,'#111827');   // frame
-  r(9,9,9,7,glowCol);      // screen glow
-  // scanlines
-  for(let sy=9;sy<16;sy+=2) r(9,sy,9,1,'#00000033');
-  // screen content
-  r(10,10,7,1,'#ffffff55');
-  r(10,12,5,1,'#ffffff33');
-  r(10,14,6,1,'#ffffff22');
+  // ── DESK ──
+  // top surface with gradient
+  rg(2,31,GW-4,2,DESK_HL,DESK_TOP);
+  r(2,33,GW-4,2,DESK_TOP);
+  r(2,35,GW-4,1,DESK_SH);
+  // desk front face
+  rg(2,33,GW-4,3,'#1e3a5e','#162d4a');
+  dither(2,34,GW-4,1,DESK_SH,'#1e3a5e');
+  // legs
+  r(4,36,4,9,DESK_SH);r(4,36,4,1,DESK_TOP); // L leg
+  r(GW-8,36,4,9,DESK_SH);r(GW-8,36,4,1,DESK_TOP); // R leg
+  // leg highlight
+  for(let y=37;y<45;y++){p(4,y,shadeHex(DESK_SH,20));p(GW-8,y,shadeHex(DESK_SH,20));}
+
+  // ── MONITOR ──
+  // outer bezel
+  r(14,14,20,17,MON_FR);
+  r(15,15,18,15,MON_FR2);
+  // screen glass
+  r(16,16,16,13,glowDim);
+  // screen active area with gradient glow
+  rg(17,17,14,1,glowCol,shadeHex(glowCol,30));
+  for(let sy=17;sy<28;sy++){
+    const fade=1-(sy-17)/11;
+    rg(17,sy,14,1,lerpHex(glowDim,glowCol,fade*0.7),lerpHex(shadeHex(glowDim,10),shadeHex(glowCol,20),fade*0.5));
+  }
+  // screen content lines
+  r(18,19,12,1,'#ffffff',);p(18,19,'#ffffff',0.5);r(18,19,12,1,'#ffffff'); ctx.globalAlpha=0.6;r(18,19,12,1,'#ffffff');ctx.globalAlpha=1;
+  // actual lines with alpha
+  for(let i=0;i<3;i++){
+    ctx.globalAlpha=0.5-i*0.12;
+    ctx.fillStyle='#ffffff';
+    ctx.fillRect(18*S,(19+i*3)*S,(11-i*2)*S,S);
+  }
+  ctx.globalAlpha=1;
+  // scanline effect
+  for(let sy=17;sy<29;sy+=2){ctx.globalAlpha=0.08;ctx.fillStyle='#000000';ctx.fillRect(16*S,sy*S,16*S,S);}
+  ctx.globalAlpha=1;
+  // monitor frame highlight
+  r(14,14,20,1,MON_FR2);r(14,14,1,17,MON_FR2);
   // monitor stand
-  r(12,17,3,1,'#0d1420');
-  r(11,17,5,1,'#1a2a40');
+  r(22,31,4,1,'#0a1220');r(21,31,6,1,MON_FR2);
+  // stand base
+  r(19,31,10,1,MON_FR);r(20,31,8,1,MON_FR2);
 
-  // --- KEYBOARD ---
-  r(3,17,6,1,'#1e2d46');
-  row(17,[4,5,6,7],'#283d5e');
+  // ── KEYBOARD ──
+  r(5,31,12,1,'#1a2d46');
+  r(6,31,10,1,'#243d5e');
+  // keycaps
+  for(let kx=6;kx<16;kx+=2) p(kx,31,shadeHex('#243d5e',20));
 
-  // --- PROPS ---
-  const hasVideo  = /vdo|video|reel|motion/i.test(tasks);
-  const hasCopy   = /copy|content plan|article|seo/i.test(tasks);
-  const hasWeb    = /web|website|landing/i.test(tasks);
-  const hasGraphic= /graphic|banner|poster|design/i.test(tasks);
-  const hasPhoto  = /shoot|photo/i.test(tasks);
+  // ── MOUSE ──
+  r(18,31,3,1,'#1e3050');
+  p(19,31,shadeHex('#1e3050',30));
+
+  // ── PROPS ──
+  const hasVideo  =/vdo|video|reel|motion/i.test(tasks);
+  const hasCopy   =/copy|content plan|article|seo/i.test(tasks);
+  const hasWeb    =/web|website|landing/i.test(tasks);
+  const hasGraphic=/graphic|banner|poster|design/i.test(tasks);
+  const hasPhoto  =/shoot|photo/i.test(tasks);
 
   if(hasCopy){
-    // notepad stack left of keyboard
-    r(2,13,4,4,'#e8ecf4'); r(2,13,4,1,'#b0b8cc');
-    row(14,[2,3,4,5],'#8899aa');row(15,[2,4],'#8899aa');
+    // notebook with ruled lines
+    r(2,24,6,7,'#e8ecf4');r(2,24,6,1,'#b0bcd0');r(2,30,6,1,'#c0cce0');
+    r(2,24,1,7,'#a0b0c8'); // spine
+    for(let ly=26;ly<30;ly++) r(3,ly,5,1,ly%2===0?'#c8d4e4':'#dce8f4');
+    r(3,25,3,1,'#8899cc'); // title line
   }
   if(hasVideo){
-    // clapperboard top-left
-    r(2,12,5,4,'#111');r(2,12,5,1,'#eee');
-    row(12,[2,4],'#111');p(3,12,'#eee');
+    // clapperboard
+    r(2,23,8,7,'#111520');r(2,23,8,1,'#eeeeee');
+    for(let cx=2;cx<10;cx+=2){r(cx,22,1,1,'#111520');r(cx+1,22,1,1,'#eeeeee');}
+    r(3,25,4,1,glowCol,); ctx.globalAlpha=0.7;r(3,25,4,1,glowCol);ctx.globalAlpha=1;
+    r(3,26,3,1,'#334455');r(3,27,2,1,'#223344');
   }
   if(hasWeb){
-    // browser icon right of screen
-    r(20,12,4,4,'#0a1628');r(20,12,4,1,'#3366cc');
-    p(21,13,'#5588ff');p(22,13,'#5588ff');
+    // tablet/ipad style
+    r(38,23,7,8,'#1a2535');r(39,24,5,6,'#1e88e5');
+    r(39,24,5,1,'#42a5f5');
+    for(let wy=25;wy<29;wy++) r(39,wy,4,1,wy%2===0?'#1565c0':'#1976d2');
+    p(41,29,'#ffffff',0.4);
   }
   if(hasPhoto){
-    // camera left
-    r(2,13,5,4,'#1a1a2e');r(3,14,3,2,'#88aaee');
-    r(3,15,3,1,'#aaccff');
+    // camera body
+    r(2,24,8,6,'#1a1a2e');r(2,24,8,1,'#2a2a44');
+    r(4,22,4,2,'#111122'); // viewfinder
+    // lens
+    r(4,25,4,4,'#333355');r(5,26,2,2,'#99aacc');p(5,26,'#bbccee');
+    p(6,27,shadeHex('#bbccee',-20));
   }
   if(hasGraphic||(!hasVideo&&!hasCopy&&!hasWeb&&!hasPhoto)){
-    // color dots / palette
-    p(2,14,'#ff4444');p(3,14,'#44ff88');p(4,14,'#4488ff');
-    p(2,15,'#ffff44');p(3,15,'#ff88ff');p(4,15,'#44eeff');
+    // color palette with swatches
+    r(2,23,8,8,'#1a2030');r(2,23,8,1,'#2a3040');
+    const swatchC=['#ff4444','#44ff88','#4488ff','#ffff44','#ff88ff','#44eeff'];
+    swatchC.forEach((c,i)=>{
+      const sx=3+(i%3)*2,sy=25+Math.floor(i/3)*2;
+      r(sx,sy,2,2,c);p(sx,sy,shadeHex(c,40)); // highlight corner
+    });
+    // paintbrush
+    r(9,26,1,5,'#8b6020');r(9,26,1,2,shadeHex(mc,0));p(9,25,mc);
   }
 
-  // --- COFFEE CUP (right) ---
-  r(21,14,2,3,'#c97a30');r(21,14,2,1,'#e89a50');p(23,15,'#c97a30');
+  // ── COFFEE CUP ──
+  r(39,27,4,4,'#c97a30');r(39,27,4,1,'#e8a040');r(39,27,1,4,shadeHex('#c97a30',30));
+  r(43,28,1,2,'#c97a30'); // handle outer
+  p(43,29,shadeHex('#c97a30',-20)); // handle shadow
+  // steam
+  p(40,25,shadeHex(glowCol,0),0.4);p(41,24,shadeHex(glowCol,0),0.3);
 
-  // --- CHAIR ---
-  r(8,20,11,2,'#16253a');
-  r(7,13,1,8,'#1a2e48');r(19,13,1,8,'#1a2e48');
-  row(13,[...Array(13).keys()].map(i=>i+7),'#1e3556');
+  // ── CHAIR ──
+  r(14,38,20,3,CHAIR_B);r(14,38,20,1,CHAIR_L); // seat
+  r(13,26,2,15,CHAIR_S);r(33,26,2,15,CHAIR_S); // arms
+  r(13,26,2,1,CHAIR_L);r(33,26,2,1,CHAIR_L);
+  // backrest
+  r(14,25,20,4,CHAIR_B);r(14,25,20,1,CHAIR_L);
+  dither(15,27,18,1,CHAIR_B,CHAIR_L);
+  // seat cushion shading
+  dither(14,40,20,1,CHAIR_B,CHAIR_S);
+  // legs
+  r(15,41,3,5,CHAIR_S);r(30,41,3,5,CHAIR_S);
+  r(15,41,1,5,CHAIR_L);r(30,41,1,5,CHAIR_L);
+  r(15,46,3,1,shadeHex(FLOOR,20));r(30,46,3,1,shadeHex(FLOOR,20)); // feet
 
-  // sitting legs
-  r(9,20,3,2,'#1a2a40');r(15,20,3,2,'#1a2a40');
-  r(8,22,4,1,'#111c2d');r(15,22,4,1,'#111c2d');
+  // ── BODY ──
+  // torso with shading
+  r(17,29,14,9,shirt.b);
+  r(17,29,1,9,shirt.h); // left highlight
+  r(30,29,1,9,shirt.s); // right shadow
+  r(17,29,14,1,shirt.h); // top highlight
+  dither(17,37,14,1,shirt.b,shirt.s); // bottom dither
 
-  // --- BODY ---
-  r(9,14,9,6,shirtCol);
   // arms
-  r(7,14,2,4,shirtCol); r(18,14,2,4,shirtCol);
-  // hands
-  r(6,18,2,1,SK); r(18,18,2,1,SK);
+  r(13,29,4,8,shirt.b);r(13,29,1,8,shirt.h);r(16,29,1,8,shirt.s); // L arm
+  r(31,29,4,8,shirt.b);r(31,29,1,8,shirt.h);r(34,29,1,8,shirt.s); // R arm
 
-  // --- HEAD ---
-  r(9,6,9,8,SK);
-  // eyes
-  p(11,9,'#1a1524');p(15,9,'#1a1524');
-  p(11,8,'#ffffff');p(15,8,'#ffffff');
-  // nose
-  p(13,10,'#d4906a');
-  // mouth
-  p(11,12,'#c07858');p(12,12,'#bf6848');p(13,12,'#bf6848');p(14,12,'#c07858');
-  // blush
-  p(10,11,'#ffbbaa55');p(16,11,'#ffbbaa55');
+  // hands/wrists
+  r(12,37,4,2,SK);r(12,37,1,2,SKL);r(15,37,1,2,SKD); // L hand
+  r(32,37,4,2,SK);r(32,37,1,2,SKL);r(35,37,1,2,SKD); // R hand
+
   // neck
-  r(12,14,3,2,SK);
+  r(21,29,6,3,SK);r(21,29,1,3,SKL);r(26,29,1,3,SKD);
 
-  // --- HAIR ---
+  // ── HEAD ──
+  r(17,10,14,18,SK);
+  // face shading
+  r(17,10,1,18,shadeHex(SK,-10)); // L edge shadow
+  r(30,10,1,18,SKD);               // R edge shadow
+  r(17,10,14,1,SKL);               // top highlight
+  dither(17,27,14,1,SK,SKD);       // chin dither
+
+  // eye whites
+  r(19,16,4,3,'#ffffff');r(25,16,4,3,'#ffffff');
+  // eye shadows
+  r(19,16,4,1,shadeHex('#ffffff',-20));r(25,16,4,1,shadeHex('#ffffff',-20));
+  // irises (use staff color tinted)
+  r(20,17,2,2,shadeHex(mc,-30));r(26,17,2,2,shadeHex(mc,-30));
+  // pupils
+  p(20,17,'#1a1020');p(26,17,'#1a1020');
+  p(21,18,'#1a1020');p(27,18,'#1a1020');
+  // eye shine
+  p(20,17,'#ffffff',0.8);p(26,17,'#ffffff',0.8);
+  // eyelashes top
+  r(19,15,4,1,shadeHex('#1a1020',20));r(25,15,4,1,shadeHex('#1a1020',20));
+  // eyebrows
+  r(19,14,4,1,hD);r(25,14,4,1,hD);
+
+  // nose
+  p(23,21,SKD);p(24,21,SKD);
+  p(22,23,SKD);p(25,23,SKD);
+  dither(23,22,2,1,SKD,SK);
+
+  // mouth
+  r(21,25,6,1,shadeHex(SK,-20));
+  r(22,25,4,1,'#c07060');
+  p(22,26,shadeHex('#c07060',-10));p(25,26,shadeHex('#c07060',-10));
+  // lip highlight
+  p(23,25,'#e8907a',);ctx.globalAlpha=0.6;p(23,25,'#e8907a');ctx.globalAlpha=1;
+
+  // cheek blush (dithered)
+  for(let bx=18;bx<22;bx++) for(let by=22;by<24;by++) if((bx+by)%2===0)p(bx,by,'#ff9988',0.3);
+  for(let bx=26;bx<30;bx++) for(let by=22;by<24;by++) if((bx+by)%2===0)p(bx,by,'#ff9988',0.3);
+
+  // ── HAIR ── (16-bit: 3-tone shading on all styles)
   if(style===0){
-    // short straight
-    r(9,3,9,5,mainColor);
-    r(8,5,1,4,mainColor);r(18,5,1,4,mainColor);
-    row(3,[9,10,11,12,13,14,15,16,17],hairDark);
+    // short — structured with clear volume
+    r(17,5,14,8,hM);
+    r(17,5,14,1,hL);r(17,5,1,8,hL);r(30,5,1,8,hD);
+    r(17,7,14,1,hD,);ctx.globalAlpha=0.3;r(17,7,14,1,hD);ctx.globalAlpha=1;
+    r(15,7,2,6,hM);r(31,7,2,6,hM);
+    r(15,7,1,6,hL);r(32,7,1,6,hD);
+    // top highlights
+    p(19,5,hL);p(22,5,hL);p(25,5,hL);
+    dither(17,12,14,1,hM,hD);
   } else if(style===1){
-    // medium wavy long
-    r(9,3,9,6,mainColor);
-    r(8,5,1,5,mainColor);r(18,5,1,5,mainColor);
-    row(3,[9,11,13,15,17],hairDark);
-    r(8,9,1,5,mainColor);r(18,9,1,5,mainColor);
-    p(8,14,hairDark);p(18,14,hairDark);
+    // wavy long with volume
+    r(17,4,14,9,hM);r(17,4,14,1,hL);r(17,4,1,9,hL);r(30,4,1,9,hD);
+    r(15,6,2,10,hM);r(31,6,2,10,hM);
+    r(15,6,1,10,hL);r(32,6,1,10,hD);
+    // wavy ends — alternating
+    for(let wy=8;wy<18;wy+=3){r(15,wy,2,2,hD);r(31,wy,2,2,hD);}
+    for(let wy=10;wy<19;wy+=3){r(14,wy,2,2,hM);r(32,wy,2,2,hM);}
+    r(14,16,2,4,hM);r(32,16,2,4,hM);
+    dither(17,12,14,1,hM,hD);
   } else if(style===2){
-    // hat + thick hair
-    r(8,2,11,5,mainColor);
-    r(7,4,1,4,mainColor);r(19,4,1,4,mainColor);
-    r(7,2,13,1,hairDark);r(9,1,9,2,hairDark);
-    row(2,[7,8,18,19],hairLight);
+    // hat with brim — most structured
+    r(15,2,18,8,hD); // hat body
+    r(15,2,18,1,hL); r(15,2,1,8,hL); r(32,2,1,8,shadeHex(hD,-20));
+    r(13,7,22,2,hD); // brim
+    r(13,7,22,1,hL); // brim top highlight
+    dither(13,8,22,1,hD,shadeHex(hD,-20)); // brim bottom dither
+    // hat band
+    r(15,5,18,1,hM);
+    // hair peeking under brim
+    r(15,9,14,3,hM);r(15,9,1,3,hL);
+    p(18,6,hLL);p(22,4,hLL); // hat shine
   } else if(style===3){
-    // curly + glasses
-    r(9,3,9,6,mainColor);
-    r(8,4,1,5,mainColor);r(18,4,1,5,mainColor);
-    // curly texture
-    p(9,3,hairLight);p(11,2,hairLight);p(13,2,hairLight);p(16,3,hairLight);
-    p(9,2,mainColor);p(10,2,mainColor);p(12,2,mainColor);p(15,2,mainColor);
-    // glasses frames
-    r(10,9,3,2,'#aabbdd');r(14,9,3,2,'#aabbdd');
-    p(13,9,'#6677aa');p(9,9,'#6677aa');p(17,9,'#6677aa');
+    // curly + glasses — rich texture
+    r(17,4,14,9,hM);r(17,4,14,1,hL);
+    r(15,6,2,8,hM);r(31,6,2,8,hM);
+    // curly bumps on top
+    for(let cx=17;cx<31;cx+=3){p(cx,3,hL);p(cx+1,3,hM);r(cx,4,2,1,hD);}
+    for(let cx=16;cx<32;cx+=4){p(cx,4,hL);}
+    dither(17,12,14,1,hM,hD);
+    // glasses — 16-bit style with reflection
+    r(18,16,5,4,'#aabbdd');r(25,16,5,4,'#aabbdd');
+    r(19,17,3,2,shadeHex(mc,-40));r(26,17,3,2,shadeHex(mc,-40)); // lenses
+    p(19,17,'#ccddff',);ctx.globalAlpha=0.5;p(19,17,'#ccddff');p(26,17,'#ccddff');ctx.globalAlpha=1; // lens shine
+    r(23,17,2,1,'#7788aa'); // bridge
+    p(18,16,'#667799');p(22,16,'#667799');p(24,16,'#667799');p(29,16,'#667799'); // frame corners
+    p(17,17,'#667799');p(30,17,'#667799'); // temples
   } else {
     // twin buns + pigtails
-    r(9,4,9,6,mainColor);
-    r(8,5,1,4,mainColor);r(18,5,1,4,mainColor);
+    r(17,5,14,8,hM);r(17,5,14,1,hL);r(17,5,1,8,hL);r(30,5,1,8,hD);
+    r(15,7,2,6,hM);r(31,7,2,6,hM);r(15,7,1,6,hL);r(32,7,1,6,hD);
     // buns
-    r(8,3,3,2,mainColor);r(16,3,3,2,mainColor);
-    p(8,2,hairLight);p(9,2,hairLight);p(16,2,hairLight);p(17,2,hairLight);
-    // long pigtails
-    r(8,10,1,6,mainColor);r(18,10,1,6,mainColor);
-    p(8,16,hairDark);p(18,16,hairDark);
+    r(13,3,6,5,hM);r(13,3,6,1,hL);r(13,3,1,5,hL);r(18,3,1,5,hD);
+    r(29,3,6,5,hM);r(29,3,6,1,hL);r(29,3,1,5,hL);r(34,3,1,5,hD);
+    p(14,3,hLL);p(30,3,hLL); // bun shine
+    dither(13,7,6,1,hM,hD);dither(29,7,6,1,hM,hD);
+    // ribbons/bow
+    r(15,2,2,2,shadeHex(mc,0));r(31,2,2,2,shadeHex(mc,0));
+    p(15,2,hL);p(31,2,hL);
+    // long pigtails with wave
+    for(let py=10;py<24;py+=1){
+      const wave=py%4<2?0:1;
+      r(14+wave,py,2,1,hM);r(32-wave,py,2,1,hM);
+      p(14+wave,py,hL);p(34-wave,py,hD);
+    }
+    p(14,24,hD);p(32,24,hD);
   }
 
-  // --- SCREEN GLOW overlay ---
+  // ── AMBIENT GLOW from screen ──
   ctx.save();
-  ctx.globalAlpha=Math.min(0.4, 0.1+ratio*0.35);
-  ctx.shadowColor=glowCol;
-  ctx.shadowBlur=10*S;
-  ctx.fillStyle=glowCol+'44';
-  ctx.fillRect(8*S,8*S,11*S,9*S);
+  ctx.globalAlpha=Math.min(0.35, 0.05+ratio*0.3);
+  const grad=ctx.createRadialGradient(24*S,20*S,2*S,24*S,20*S,18*S);
+  grad.addColorStop(0,glowCol+'88');
+  grad.addColorStop(1,'transparent');
+  ctx.fillStyle=grad;
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.restore();
+
+  // ── SHADOW under character ──
+  ctx.save();
+  ctx.globalAlpha=0.25;
+  ctx.fillStyle='#000000';
+  ctx.beginPath();
+  ctx.ellipse(24*S,46*S,14*S,2*S,0,0,Math.PI*2);
+  ctx.fill();
   ctx.restore();
 }
 
@@ -697,7 +891,10 @@ function renderPixelGrid(){
     const info=document.createElement('div');
     info.className='pixel-info';
     info.innerHTML=`
-      <div class="pixel-name">${s.name}</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+        <div class="pixel-name">${s.name}</div>
+        <button class="pixel-del-btn" onclick="event.stopPropagation();deleteStaff('${s.name}')" title="Remove staff">✕</button>
+      </div>
       <div class="pixel-meta">
         <div class="pixel-pct" style="color:${s.color}">${Math.round(ratio*100)}%</div>
         <span class="pixel-status ${st.cls}">${st.lbl}</span>
@@ -805,6 +1002,13 @@ function filterTable(){
       <td><div style="display:flex;gap:4px"><button class="btn btn-ghost btn-sm" onclick="editRec(${r.id})">Edit</button><button class="btn btn-danger btn-sm" onclick="delRec(${r.id})">Del</button></div></td>
     </tr>`;
   }).join(''):`<tr><td colspan="8"><div class="empty">No records found</div></td></tr>`;
+}
+
+// ── DELETE STAFF ──
+function deleteStaff(name){
+  if(!confirm(`ลบ ${name} ออกจากทีม?\n(assignments ของคนนี้จะยังอยู่ แต่ไม่มี character แล้ว)`))return;
+  STAFF=STAFF.filter(s=>s.name!==name);
+  toast(`Removed ${name}`);refreshActive();
 }
 
 // ── ADD STAFF ──
