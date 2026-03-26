@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AIQ · CC Resource Planner</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0d0f14;--surface:#13161e;--surface2:#1a1f2b;--surface3:#222836;
+  --border:#2a3142;--border2:#333d52;
+  --accent:#6c8fff;--accent2:#a78bfa;--accent3:#34d399;
+  --warn:#f59e0b;--danger:#ef4444;
+  --text:#e8ecf4;--text2:#8b95aa;--text3:#5a6477;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{background:var(--bg);color:var(--text);font-family:'Plus Jakarta Sans',sans-serif;min-height:100vh;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");pointer-events:none;z-index:0;}
+
+.sidebar{position:fixed;left:0;top:0;bottom:0;width:224px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;z-index:100;overflow-y:auto;}
+.logo{padding:28px 24px 20px;border-bottom:1px solid var(--border);}
+.logo-title{font-family:'DM Serif Display',serif;font-size:22px;letter-spacing:-0.5px;}
+.logo-sub{font-size:10px;font-weight:500;letter-spacing:2px;color:var(--text3);text-transform:uppercase;margin-top:2px;}
+.nav{padding:16px 12px;flex:1;}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:500;color:var(--text2);transition:all 0.15s;margin-bottom:2px;}
+.nav-item:hover{background:var(--surface2);color:var(--text);}
+.nav-item.active{background:rgba(108,143,255,0.12);color:var(--accent);}
+.nav-item svg{width:16px;height:16px;flex-shrink:0;}
+.month-panel{padding:14px 16px;border-top:1px solid var(--border);background:rgba(108,143,255,0.03);}
+.mp-title{font-size:10px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--text3);margin-bottom:10px;display:flex;align-items:center;gap:6px;}
+.mp-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px;}
+.mp-label{font-size:12px;color:var(--text2);}
+.mp-right{display:flex;align-items:center;gap:5px;}
+.mp-input{width:60px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:5px 8px;color:var(--text);font-size:13px;font-family:'DM Mono',monospace;outline:none;text-align:right;}
+.mp-input:focus{border-color:var(--accent);}
+.mp-unit{font-size:11px;color:var(--text3);width:24px;}
+.mp-total{display:flex;align-items:center;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);}
+.mp-total-label{font-size:12px;color:var(--text);font-weight:600;}
+.mp-total-val{font-family:'DM Mono',monospace;font-size:16px;font-weight:500;color:var(--accent);}
+
+.main{margin-left:224px;min-height:100vh;padding:32px;position:relative;z-index:1;}
+.page{display:none;}.page.active{display:block;}
+.topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:32px;}
+.page-title{font-family:'DM Serif Display',serif;font-size:28px;letter-spacing:-0.5px;}
+.page-title span{color:var(--accent);}
+
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:28px;}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;position:relative;overflow:hidden;}
+.stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--accent-color,var(--accent));}
+.stat-label{font-size:11px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--text3);margin-bottom:8px;}
+.stat-value{font-family:'DM Mono',monospace;font-size:28px;font-weight:500;}
+.stat-sub{font-size:11px;color:var(--text3);margin-top:4px;}
+
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:28px;}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;}
+.card-title{font-size:12px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--text3);margin-bottom:16px;}
+.bar-row{display:flex;align-items:center;gap:12px;margin-bottom:12px;}
+.bar-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.bar-name{font-size:11px;font-weight:500;width:88px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.bar-track{flex:1;height:6px;background:var(--surface3);border-radius:99px;overflow:visible;position:relative;}
+.bar-fill{height:100%;border-radius:99px;transition:width 0.8s cubic-bezier(.16,1,.3,1);position:relative;}
+.bar-fill::after{content:attr(data-v);position:absolute;right:-38px;top:-6px;font-family:'DM Mono',monospace;font-size:10px;color:var(--text2);white-space:nowrap;}
+
+/* ── PIXEL TEAM GRID ── */
+.pixel-section{margin-bottom:28px;}
+.pixel-section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;}
+.pixel-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;}
+
+.pixel-card{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:12px;
+  overflow:hidden;
+  cursor:pointer;
+  transition:border-color 0.2s,transform 0.15s,box-shadow 0.2s;
+}
+.pixel-card:hover{
+  border-color:var(--border2);
+  transform:translateY(-3px);
+  box-shadow:0 8px 24px rgba(0,0,0,0.3);
+}
+.pixel-scene{
+  width:100%;height:150px;
+  background:linear-gradient(180deg,#0a0e18 0%,#111827 60%,#1a2235 100%);
+  position:relative;
+  display:flex;
+  align-items:flex-end;
+  justify-content:center;
+  overflow:hidden;
+  padding-bottom:8px;
+}
+/* pixel stars bg */
+.pixel-scene::before{
+  content:'';position:absolute;inset:0;
+  background-image:
+    radial-gradient(circle,#ffffff44 1px,transparent 1px),
+    radial-gradient(circle,#ffffff22 1px,transparent 1px);
+  background-size:40px 40px,27px 27px;
+  background-position:0 0,13px 20px;
+  pointer-events:none;
+}
+.pixel-canvas{
+  image-rendering:pixelated;
+  image-rendering:crisp-edges;
+  position:relative;
+  z-index:1;
+}
+.task-bubbles{
+  position:absolute;top:8px;left:0;right:0;
+  display:flex;justify-content:space-between;
+  padding:0 8px;
+  z-index:2;
+  pointer-events:none;
+}
+.task-bubble{
+  font-size:9px;font-weight:700;
+  padding:2px 7px;border-radius:6px;
+  font-family:'Plus Jakarta Sans',sans-serif;
+  max-width:82px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  letter-spacing:0.3px;
+}
+.pixel-info{padding:12px 14px;border-top:1px solid var(--border);}
+.pixel-name{font-size:13px;font-weight:600;}
+.pixel-meta{display:flex;align-items:center;justify-content:space-between;margin-top:5px;}
+.pixel-pct{font-family:'DM Mono',monospace;font-size:16px;font-weight:700;}
+.pixel-status{font-size:10px;font-weight:600;padding:2px 7px;border-radius:4px;}
+.pixel-bar-track{height:3px;background:var(--surface3);margin-top:6px;border-radius:2px;overflow:hidden;}
+.pixel-bar-fill{height:100%;border-radius:2px;transition:width 1s cubic-bezier(.16,1,.3,1);}
+.pixel-clients{font-size:10px;color:var(--text3);margin-top:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+.table-wrap{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;}
+.table-header{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--border);flex-wrap:wrap;gap:8px;}
+.filter-wrap{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+.search-box{display:flex;align-items:center;gap:8px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:7px 12px;}
+.search-box input{background:none;border:none;outline:none;color:var(--text);font-size:12px;font-family:inherit;width:170px;}
+.search-box input::placeholder{color:var(--text3);}
+select.filter{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:7px 10px;color:var(--text);font-size:12px;font-family:inherit;cursor:pointer;outline:none;}
+table{width:100%;border-collapse:collapse;}
+thead tr{border-bottom:1px solid var(--border);}
+th{padding:9px 14px;text-align:left;font-size:10px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--text3);white-space:nowrap;}
+td{padding:10px 14px;font-size:12px;border-bottom:1px solid var(--border);vertical-align:top;}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:rgba(255,255,255,0.015);}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:3px 10px 3px 6px;border-radius:99px;font-size:11px;font-weight:600;border:1px solid transparent;white-space:nowrap;}
+.chip-dot{width:6px;height:6px;border-radius:50%;}
+.alloc-pill{font-family:'DM Mono',monospace;font-size:11px;font-weight:600;padding:3px 9px;border-radius:6px;white-space:nowrap;}
+.svc-badge{display:inline-block;padding:2px 7px;border-radius:4px;font-size:10px;font-weight:600;background:var(--surface2);border:1px solid var(--border);color:var(--text2);}
+
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;border:none;transition:all 0.15s;font-family:inherit;}
+.btn-primary{background:var(--accent);color:white;}.btn-primary:hover{background:#849fff;}
+.btn-ghost{background:var(--surface2);border:1px solid var(--border);color:var(--text2);}.btn-ghost:hover{border-color:var(--border2);color:var(--text);}
+.btn-danger{background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:var(--danger);}.btn-danger:hover{background:rgba(239,68,68,0.2);}
+.btn-sm{padding:4px 10px;font-size:11px;}
+
+.wl-list{display:flex;flex-direction:column;gap:12px;}
+.wl-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px 20px;cursor:pointer;transition:border-color 0.15s;}
+.wl-card:hover{border-color:var(--border2);}
+.wl-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+.wl-left{display:flex;align-items:center;gap:10px;}
+.wl-name{font-size:15px;font-weight:600;}
+.wl-pct{font-family:'DM Mono',monospace;font-size:20px;font-weight:500;}
+.wl-bar-track{height:4px;background:var(--surface3);border-radius:99px;margin-bottom:10px;overflow:hidden;}
+.wl-bar{height:100%;border-radius:99px;transition:width 1s cubic-bezier(.16,1,.3,1);}
+.wl-foot{display:flex;align-items:center;justify-content:space-between;}
+.wl-tags{display:flex;flex-wrap:wrap;gap:5px;}
+.wl-tag{font-size:10px;padding:2px 7px;background:var(--surface2);border:1px solid var(--border);border-radius:4px;color:var(--text2);}
+.wl-hrs{font-size:11px;color:var(--text3);font-family:'DM Mono',monospace;}
+.status-badge{font-size:10px;font-weight:600;padding:2px 8px;border-radius:4px;letter-spacing:0.5px;}
+.s-over{background:rgba(239,68,68,0.12);color:var(--danger);border:1px solid rgba(239,68,68,0.2);}
+.s-high{background:rgba(245,158,11,0.12);color:var(--warn);border:1px solid rgba(245,158,11,0.2);}
+.s-ok{background:rgba(52,211,153,0.1);color:var(--accent3);border:1px solid rgba(52,211,153,0.2);}
+.s-low{background:rgba(90,100,119,0.2);color:var(--text3);border:1px solid var(--border);}
+
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);backdrop-filter:blur(6px);z-index:1000;align-items:center;justify-content:center;}
+.overlay.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:16px;padding:28px;width:640px;max-width:96vw;max-height:92vh;overflow-y:auto;box-shadow:0 24px 60px rgba(0,0,0,0.5);}
+.modal-sm{width:420px;}
+.modal-title{font-family:'DM Serif Display',serif;font-size:20px;margin-bottom:4px;}
+.modal-sub{font-size:12px;color:var(--text3);margin-bottom:20px;}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.fg{display:flex;flex-direction:column;gap:5px;}
+.fg.full{grid-column:1/-1;}
+.flabel{font-size:10px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--text3);}
+.finput,.fsel{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:9px 12px;color:var(--text);font-size:13px;font-family:inherit;outline:none;transition:border-color 0.15s;}
+.finput:focus,.fsel:focus{border-color:var(--accent);}
+.deliv-block{margin-top:20px;padding-top:20px;border-top:1px solid var(--border);}
+.deliv-block-title{font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--accent2);margin-bottom:4px;}
+.deliv-block-desc{font-size:11px;color:var(--text3);margin-bottom:14px;}
+.deliv-cols{display:grid;grid-template-columns:1fr 76px 90px 28px;gap:8px;padding:0 8px;margin-bottom:6px;}
+.deliv-cols span{font-size:10px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--text3);}
+.drows{display:flex;flex-direction:column;gap:8px;margin-bottom:10px;}
+.drow{display:grid;grid-template-columns:1fr 76px 90px 28px;gap:8px;align-items:center;background:var(--surface3);border:1px solid var(--border);border-radius:8px;padding:8px 10px;}
+.drow input{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:6px 8px;color:var(--text);font-size:12px;font-family:inherit;outline:none;width:100%;}
+.drow input[type=number]{font-family:'DM Mono',monospace;text-align:center;}
+.drow input:focus{border-color:var(--accent);}
+.drow-del{background:none;border:none;color:var(--text3);cursor:pointer;font-size:15px;line-height:1;transition:color 0.15s;padding:2px 4px;border-radius:4px;}
+.drow-del:hover{color:var(--danger);background:rgba(239,68,68,0.1);}
+.add-drow-btn{width:100%;justify-content:center;border-style:dashed !important;}
+.alloc-result{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px 18px;margin-top:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.ar-left{flex:1;}.ar-title{font-size:12px;font-weight:600;color:var(--text);margin-bottom:3px;}
+.ar-formula{font-family:'DM Mono',monospace;font-size:11px;color:var(--text3);line-height:1.6;}
+.ar-right{text-align:right;}
+.ar-pct{font-family:'DM Mono',monospace;font-size:26px;font-weight:600;transition:color 0.3s;}
+.ar-hrs{font-size:11px;color:var(--text3);margin-top:2px;}
+.override-row{display:flex;align-items:center;gap:8px;margin-top:12px;cursor:pointer;user-select:none;}
+.override-row input[type=checkbox]{width:15px;height:15px;accent-color:var(--accent);cursor:pointer;}
+.override-row span{font-size:12px;color:var(--text2);}
+.manual-block{display:none;margin-top:10px;}.manual-block.show{display:block;}
+.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px;padding-top:16px;border-top:1px solid var(--border);}
+.deliv-detail{font-size:10px;color:var(--text3);margin-top:3px;line-height:1.7;}
+
+.color-swatches{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;}
+.swatch{width:28px;height:28px;border-radius:6px;cursor:pointer;border:2px solid transparent;transition:all 0.15s;}
+.swatch:hover,.swatch.selected{border-color:var(--text);transform:scale(1.1);}
+
+.toast-wrap{position:fixed;bottom:24px;right:24px;z-index:9999;display:flex;flex-direction:column;gap:8px;}
+.toast{background:var(--surface2);border:1px solid var(--border2);border-left:3px solid var(--accent3);border-radius:10px;padding:12px 16px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,0.4);animation:slideIn 0.3s ease;min-width:240px;}
+.toast.err{border-left-color:var(--danger);}
+@keyframes slideIn{from{transform:translateX(30px);opacity:0;}to{transform:translateX(0);opacity:1;}}
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:99px;}
+.empty{text-align:center;padding:48px;color:var(--text3);font-size:13px;}
+</style>
+</head>
+<body>
+
+<nav class="sidebar">
+  <div class="logo">
+    <div class="logo-title">AIQ</div>
+    <div class="logo-sub">CC Resource Planner</div>
+  </div>
+  <div class="nav">
+    <div class="nav-item active" onclick="nav('dashboard',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Dashboard
+    </div>
+    <div class="nav-item" onclick="nav('workload',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>Workload
+    </div>
+    <div class="nav-item" onclick="nav('assignments',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg>Assignments
+    </div>
+  </div>
+  <div class="month-panel">
+    <div class="mp-title"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>Month Settings</div>
+    <div class="mp-row"><div class="mp-label">Working days</div><div class="mp-right"><input class="mp-input" type="number" id="cfg-days" value="22" min="1" max="31" oninput="cfgChange()"><div class="mp-unit">days</div></div></div>
+    <div class="mp-row"><div class="mp-label">Hours / day</div><div class="mp-right"><input class="mp-input" type="number" id="cfg-hpd" value="8" min="1" max="24" step="0.5" oninput="cfgChange()"><div class="mp-unit">hrs</div></div></div>
+    <div class="mp-total"><div class="mp-total-label">Total / month</div><div><span class="mp-total-val" id="cfg-total">176</span><span style="font-size:11px;color:var(--text3);margin-left:3px">hrs</span></div></div>
+  </div>
+</nav>
+
+<main class="main">
+  <!-- DASHBOARD -->
+  <div id="page-dashboard" class="page active">
+    <div class="topbar"><div class="page-title">Dashboard <span>Overview</span></div></div>
+    <div class="stats-grid" id="stats-grid"></div>
+    <div class="pixel-section">
+      <div class="pixel-section-header">
+        <div class="card-title" style="margin:0">🎮 The CC Team</div>
+        <button class="btn btn-ghost btn-sm" onclick="openAddStaff()">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Add Staff
+        </button>
+      </div>
+      <div class="pixel-grid" id="pixel-grid"></div>
+    </div>
+    <div class="two-col">
+      <div class="card"><div class="card-title">Staff Workload</div><div id="mini-bars"></div></div>
+      <div class="card"><div class="card-title">Top Clients by Hours</div><div id="client-bars"></div></div>
+    </div>
+    <div class="table-wrap">
+      <div class="table-header"><div class="card-title" style="margin:0">Top Assignments by Hours</div></div>
+      <table><thead><tr><th>Staff</th><th>Client</th><th>Task</th><th>Deliverables</th><th>Hours</th><th>Allocation</th></tr></thead><tbody id="dash-tbody"></tbody></table>
+    </div>
+  </div>
+
+  <!-- WORKLOAD -->
+  <div id="page-workload" class="page">
+    <div class="topbar"><div class="page-title">Workload <span>per Person</span></div></div>
+    <div class="wl-list" id="wl-list"></div>
+  </div>
+
+  <!-- ASSIGNMENTS -->
+  <div id="page-assignments" class="page">
+    <div class="topbar">
+      <div class="page-title">All <span>Assignments</span></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-ghost" onclick="openAddStaff()">+ Add Staff</button>
+        <button class="btn btn-primary" onclick="openModal()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Add Assignment
+        </button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <div class="table-header">
+        <div class="filter-wrap">
+          <div class="search-box"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input type="text" id="srch" placeholder="Search client, task..." oninput="filterTable()"></div>
+          <select class="filter" id="f-staff" onchange="filterTable()"><option value="">All Staff</option></select>
+          <select class="filter" id="f-svc" onchange="filterTable()"><option value="">All Services</option></select>
+        </div>
+        <div id="count-lbl" style="font-size:12px;color:var(--text3)"></div>
+      </div>
+      <table><thead><tr><th>Staff</th><th>Client</th><th>AM</th><th>Task / Deliverables</th><th>Service</th><th>Hours</th><th>Allocation</th><th></th></tr></thead><tbody id="assign-tbody"></tbody></table>
+    </div>
+  </div>
+</main>
+
+<!-- ADD STAFF MODAL -->
+<div class="overlay" id="staff-overlay">
+  <div class="modal modal-sm" onclick="event.stopPropagation()">
+    <div class="modal-title">Add New Staff</div>
+    <div class="modal-sub">เพิ่มสมาชิก CC คนใหม่ — จะได้รับ pixel character ของตัวเอง</div>
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div class="fg"><label class="flabel">ชื่อ Staff</label><input class="finput" id="ns-name" placeholder='เช่น CC - Beam'></div>
+      <div class="fg"><label class="flabel">สีประจำตัว</label><div class="color-swatches" id="ns-swatches"></div></div>
+      <div class="fg"><label class="flabel">Character Style</label>
+        <select class="fsel" id="ns-style">
+          <option value="0">Style A — ผมสั้น</option>
+          <option value="1">Style B — ผมยาว</option>
+          <option value="2">Style C — หมวก</option>
+          <option value="3">Style D — แว่น + ผมหยิก</option>
+          <option value="4">Style E — ผมเปีย</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeStaffModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveNewStaff()">Add Staff 🎮</button>
+    </div>
+  </div>
+</div>
+
+<!-- ASSIGNMENT MODAL -->
+<div class="overlay" id="overlay">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-title" id="m-title">Add Assignment</div>
+    <div class="modal-sub">กรอกข้อมูลพื้นฐาน จากนั้นเพิ่ม Deliverables เพื่อคำนวณ Time Allocation</div>
+    <div class="form-grid">
+      <div class="fg"><label class="flabel">CC Staff</label><select class="fsel" id="f-st"><option value="">Select...</option></select></div>
+      <div class="fg"><label class="flabel">Client</label><input class="finput" id="f-cl" placeholder="Client name" list="cl-list"><datalist id="cl-list"></datalist></div>
+      <div class="fg"><label class="flabel">Account Manager</label><input class="finput" id="f-am" placeholder="AM name"></div>
+      <div class="fg"><label class="flabel">Service</label>
+        <select class="fsel" id="f-sv">
+          <option>CC - Content Development</option><option>CC - SEO/ Web Content</option>
+          <option>CC - Website Development</option><option>CC - Community Management</option>
+          <option>MO - Marketing Operations</option><option>MS - Media Services</option>
+        </select>
+      </div>
+      <div class="fg full"><label class="flabel">Task / Project Name</label><input class="finput" id="f-tk" placeholder="e.g. Graphic, Content Planning"></div>
+    </div>
+    <div class="deliv-block">
+      <div class="deliv-block-title">📦 Deliverables &amp; Time Calculation</div>
+      <div class="deliv-block-desc">ใส่รายการงาน จำนวน และเวลาต่อชิ้น → คำนวณ % allocation อัตโนมัติ</div>
+      <div class="deliv-cols"><span>Deliverable / งาน</span><span style="text-align:center">จำนวน</span><span style="text-align:center">ชม./ชิ้น</span><span></span></div>
+      <div class="drows" id="drows"></div>
+      <button class="btn btn-ghost btn-sm add-drow-btn" onclick="addRow()">+ เพิ่มรายการงาน</button>
+      <div class="alloc-result">
+        <div class="ar-left"><div class="ar-title">Calculated Time Allocation</div><div class="ar-formula" id="ar-formula">— ยังไม่มีรายการ —</div></div>
+        <div class="ar-right"><div class="ar-pct" id="ar-pct" style="color:var(--text3)">0%</div><div class="ar-hrs" id="ar-hrs">0 hours</div></div>
+      </div>
+      <label class="override-row"><input type="checkbox" id="ov-chk" onchange="toggleOverride()"><span>กำหนด % เองแทนการคำนวณ</span></label>
+      <div class="manual-block" id="manual-block">
+        <div class="fg" style="max-width:200px;margin-top:6px"><label class="flabel">Manual %</label>
+          <select class="fsel" id="f-man">
+            <option value="0">0%</option><option value="0.05">5%</option><option value="0.10">10%</option><option value="0.15">15%</option><option value="0.20">20%</option><option value="0.25">25%</option><option value="0.30">30%</option><option value="0.35">35%</option><option value="0.40">40%</option><option value="0.45">45%</option><option value="0.50">50%</option><option value="0.55">55%</option><option value="0.60">60%</option><option value="0.65">65%</option><option value="0.70">70%</option><option value="0.75">75%</option><option value="0.80">80%</option><option value="0.85">85%</option><option value="0.90">90%</option><option value="0.95">95%</option><option value="1.00">100%</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveRec()">Save Assignment</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toasts"></div>
+
+<script>
+// ── CONFIG ──
+let CFG={days:22,hpd:8};
+const TH=()=>CFG.days*CFG.hpd;
+function cfgChange(){
+  CFG.days=parseFloat(document.getElementById('cfg-days').value)||22;
+  CFG.hpd=parseFloat(document.getElementById('cfg-hpd').value)||8;
+  document.getElementById('cfg-total').textContent=TH();
+  recalcModal();refreshActive();
+}
+
+// ── STAFF ──
+const PALETTE=['#6c8fff','#fbbf24','#a78bfa','#34d399','#f472b6','#60a5fa','#fb7185','#38bdf8','#4ade80','#facc15','#c084fc','#f97316'];
+let STAFF=[
+  {name:'CC - Blanc',color:'#6c8fff',style:0},
+  {name:'CC - Oh',   color:'#fbbf24',style:1},
+  {name:'CC - Pupeaw',color:'#a78bfa',style:2},
+  {name:'CC - Vyy',  color:'#34d399',style:3},
+  {name:'CC - Maher',color:'#f472b6',style:4},
+  {name:'CC - First',color:'#60a5fa',style:1},
+];
+const C=s=>{const f=STAFF.find(x=>x.name===s);return f?f.color:'#8b95aa';};
+
+// ── DATA ──
+let DATA=[
+  {id:1,staff:'CC - Oh',client:'3M',am:'Chai',service:'CC - Content Development',task:'Graphic',deliverables:[{name:'Static Image Post',qty:25,hrsEach:1.5},{name:'Animate/Reels',qty:2,hrsEach:4}],manualAlloc:null},
+  {id:2,staff:'CC - Blanc',client:'AIQ MKT',am:'Win',service:'CC - SEO/ Web Content',task:'AIQ Website Design',deliverables:[{name:'Web Banner Design',qty:4,hrsEach:2}],manualAlloc:null},
+  {id:3,staff:'CC - Blanc',client:'AIQ MKT',am:'MaPrang',service:'MO - Marketing Operations',task:'Sell Proposal',deliverables:[{name:'Proposal Deck',qty:1,hrsEach:24}],manualAlloc:null},
+  {id:4,staff:'CC - Blanc',client:'AIQ MKT',am:'',service:'CC - Content Development',task:'Other Project',deliverables:[{name:'Various tasks',qty:1,hrsEach:7}],manualAlloc:null},
+  {id:5,staff:'CC - Vyy',client:'AIQ MKT',am:'Lauryn',service:'CC - Content Development',task:'Russ Social Post',deliverables:[{name:'Static Post',qty:2,hrsEach:2}],manualAlloc:null},
+  {id:6,staff:'CC - Blanc',client:'AIQ MKT',am:'Lauryn',service:'CC - Content Development',task:'Russ Social Post',deliverables:[{name:'Static Post',qty:2,hrsEach:2}],manualAlloc:null},
+  {id:7,staff:'CC - Vyy',client:'Bangkok Hospital',am:'Radong',service:'CC - Content Development',task:'Graphic',deliverables:[{name:'Static Image',qty:5,hrsEach:1.2}],manualAlloc:null},
+  {id:8,staff:'CC - Pupeaw',client:'Bangkok Hospital',am:'Radong',service:'CC - Content Development',task:'Content planning',deliverables:[{name:'Content Plan',qty:1,hrsEach:4},{name:'Graphic',qty:5,hrsEach:1}],manualAlloc:null},
+  {id:9,staff:'CC - Pupeaw',client:'BDMS',am:'Radong',service:'CC - Content Development',task:'Content planning',deliverables:[{name:'Content Plan',qty:1,hrsEach:4},{name:'Graphic',qty:2,hrsEach:1.5}],manualAlloc:null},
+  {id:10,staff:'CC - Vyy',client:'BDMS',am:'Lauryn',service:'CC - Website Development',task:'Graphic Landing Page',deliverables:[{name:'Landing Page Banner',qty:4,hrsEach:4.5}],manualAlloc:null},
+  {id:11,staff:'CC - Pupeaw',client:'Bosch',am:'Nuch',service:'CC - Content Development',task:'Content planning (Line)',deliverables:[{name:'Monthly Content Plan',qty:1,hrsEach:8},{name:'Static Post',qty:5,hrsEach:2}],manualAlloc:null},
+  {id:12,staff:'CC - Blanc',client:'Bosch',am:'Nuch',service:'CC - Content Development',task:'Graphic (Line)',deliverables:[{name:'Static Post',qty:5,hrsEach:2},{name:'Banner',qty:2,hrsEach:2}],manualAlloc:null},
+  {id:13,staff:'CC - Pupeaw',client:'Bosch',am:'Pat',service:'CC - Content Development',task:'Content planning (FB)',deliverables:[{name:'Monthly Content Plan',qty:1,hrsEach:8},{name:'Static Post',qty:3,hrsEach:2},{name:'Reels',qty:2,hrsEach:5}],manualAlloc:null},
+  {id:14,staff:'CC - Blanc',client:'Bosch',am:'Pat',service:'CC - Content Development',task:'Graphic (FB)',deliverables:[{name:'Static Post',qty:3,hrsEach:2},{name:'Reels Graphic',qty:2,hrsEach:4}],manualAlloc:null},
+  {id:15,staff:'CC - Pupeaw',client:'Cochlear',am:'Palmie',service:'CC - Content Development',task:'Content planning',deliverables:[{name:'Static Post',qty:2,hrsEach:2.5}],manualAlloc:null},
+  {id:16,staff:'CC - Blanc',client:'Cochlear',am:'Palmie',service:'CC - Content Development',task:'Graphic + Vdo Editing',deliverables:[{name:'Static Post',qty:2,hrsEach:2},{name:'VDO Edit',qty:1,hrsEach:4}],manualAlloc:null},
+  {id:17,staff:'CC - Vyy',client:'Hyatt - CRM',am:'Lauryn',service:'CC - Content Development',task:'Graphic',deliverables:[{name:'Graphic',qty:6,hrsEach:2.5}],manualAlloc:null},
+  {id:18,staff:'CC - Vyy',client:'Hyatt - Marketing',am:'Kenta',service:'CC - SEO/ Web Content',task:'Website Support',deliverables:[{name:'Website Banner',qty:1,hrsEach:16}],manualAlloc:null},
+  {id:19,staff:'CC - Pupeaw',client:'Nissan CRM',am:'Orio',service:'CC - Content Development',task:'Copy, Art Direction',deliverables:[{name:'Copy',qty:4,hrsEach:2.5},{name:'Art Direction',qty:1,hrsEach:5}],manualAlloc:null},
+  {id:20,staff:'CC - Oh',client:'Nissan CRM',am:'Orio',service:'CC - Content Development',task:'Graphics Privilege Post',deliverables:[{name:'Privilege Graphic',qty:2,hrsEach:2.5},{name:'Banner',qty:2,hrsEach:2}],manualAlloc:null},
+  {id:21,staff:'CC - Blanc',client:'UNFPA',am:'Chai',service:'CC - Content Development',task:'Graphic',deliverables:[{name:'Static Post',qty:5,hrsEach:2},{name:'Campaign Banner',qty:2,hrsEach:2.5}],manualAlloc:null},
+  {id:22,staff:'CC - Pupeaw',client:'Verita Life - IO',am:'Lauryn',service:'CC - Content Development',task:'Content planning, Copy',deliverables:[{name:'Monthly Content Plan',qty:1,hrsEach:8},{name:'Copy',qty:4,hrsEach:2.5},{name:'Art Direction',qty:2,hrsEach:2}],manualAlloc:null},
+  {id:23,staff:'CC - Vyy',client:'Verita Life - IO',am:'Lauryn',service:'CC - Content Development',task:'Graphic + Vdo Editing',deliverables:[{name:'Graphic',qty:4,hrsEach:2.5},{name:'VDO Edit',qty:2,hrsEach:4}],manualAlloc:null},
+];
+let nextId=24,editId=null,rowCnt=0;
+
+function calcHrs(r){if(r.manualAlloc!=null)return r.manualAlloc*TH();return(r.deliverables||[]).reduce((s,d)=>s+(+d.qty||0)*(+d.hrsEach||0),0);}
+function calcRatio(r){if(r.manualAlloc!=null)return r.manualAlloc;return calcHrs(r)/TH();}
+function getWL(){
+  const m={};
+  DATA.forEach(r=>{
+    if(!r.staff)return;
+    if(!m[r.staff])m[r.staff]={hrs:0,clients:new Set(),tasks:[]};
+    m[r.staff].hrs+=calcHrs(r);
+    if(r.client)m[r.staff].clients.add(r.client);
+    if(r.task)m[r.staff].tasks.push(r.task);
+  });
+  return m;
+}
+function status(ratio){
+  const p=ratio*100;
+  if(p>95)return{lbl:'OVERLOADED',cls:'s-over'};
+  if(p>75)return{lbl:'HIGH',cls:'s-high'};
+  if(p>20)return{lbl:'OK',cls:'s-ok'};
+  return{lbl:'LOW',cls:'s-low'};
+}
+function allocColor(r){const p=r*100;if(p>95)return'var(--danger)';if(p>75)return'var(--warn)';if(p>0)return'var(--accent3)';return'var(--text3)';}
+
+function nav(page,el){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+page).classList.add('active');
+  el.classList.add('active');
+  if(page==='dashboard')renderDash();
+  if(page==='workload')renderWL();
+  if(page==='assignments')renderAssign();
+}
+function refreshActive(){
+  const a=document.querySelector('.page.active')?.id;
+  if(a==='page-dashboard')renderDash();
+  if(a==='page-workload')renderWL();
+  if(a==='page-assignments')filterTable();
+}
+
+function chip(s){if(!s)return'<span style="color:var(--text3)">—</span>';const c=C(s);return`<span class="chip" style="background:${c}18;border-color:${c}40;color:${c}"><span class="chip-dot" style="background:${c}"></span>${s}</span>`;}
+function pill(ratio){const p=Math.round(ratio*100);if(!p)return`<span style="color:var(--text3);font-family:'DM Mono',monospace;font-size:11px">—</span>`;return`<span class="alloc-pill" style="background:${allocColor(ratio)}18;color:${allocColor(ratio)}">${p}%</span>`;}
+
+// ══════════════════════════════════════════════
+// PIXEL ART ENGINE — fixed: build card DOM first, THEN draw canvas
+// ══════════════════════════════════════════════
+function shadeHex(hex,amt){
+  hex=hex.replace('#','');
+  if(hex.length===3)hex=hex.split('').map(x=>x+x).join('');
+  const clamp=(v)=>Math.min(255,Math.max(0,v));
+  const r=clamp(parseInt(hex.slice(0,2),16)+amt);
+  const g=clamp(parseInt(hex.slice(2,4),16)+amt);
+  const b=clamp(parseInt(hex.slice(4,6),16)+amt);
+  return'#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('');
+}
+
+function drawChar(canvas, staffObj, wlData){
+  const S=3; // px per pixel cell
+  const GW=26, GH=26;
+  canvas.width=GW*S;
+  canvas.height=GH*S;
+  const ctx=canvas.getContext('2d');
+  ctx.imageSmoothingEnabled=false;
+
+  const mainColor = staffObj.color;
+  const hairDark  = shadeHex(mainColor,-50);
+  const hairLight = shadeHex(mainColor,40);
+  const ratio     = wlData ? wlData.hrs/TH() : 0;
+  const glowCol   = ratio>0.95?'#ff4444':ratio>0.75?'#ffaa22':'#33ffaa';
+  const style     = staffObj.style||0;
+  const tasks     = wlData ? wlData.tasks.join(' ').toLowerCase() : '';
+
+  const SHIRT_COLS=['#4466ff','#cc8800','#9955ff','#22aa77','#ff4499','#3388dd'];
+  const shirtCol  = SHIRT_COLS[style % SHIRT_COLS.length];
+  const SK='#f5c49a'; // skin
+
+  function p(x,y,c){
+    if(x<0||y<0||x>=GW||y>=GH)return;
+    ctx.fillStyle=c;
+    ctx.fillRect(x*S,y*S,S,S);
+  }
+  function r(x,y,w,h,c){for(let dy=0;dy<h;dy++)for(let dx=0;dx<w;dx++)p(x+dx,y+dy,c);}
+  function row(y,xs,c){xs.forEach(x=>p(x,y,c));}
+
+  // --- FLOOR ---
+  r(0,23,GW,3,'#161c28');
+  row(23,[...Array(GW).keys()],'#1e2740');
+
+  // --- DESK ---
+  r(1,17,GW-2,2,'#1e3050');
+  r(1,17,GW-2,1,'#2a4268'); // highlight edge
+  r(2,19,3,4,'#172438');    // leg L
+  r(GW-5,19,3,4,'#172438'); // leg R
+
+  // --- MONITOR ---
+  r(8,8,11,9,'#111827');   // frame
+  r(9,9,9,7,glowCol);      // screen glow
+  // scanlines
+  for(let sy=9;sy<16;sy+=2) r(9,sy,9,1,'#00000033');
+  // screen content
+  r(10,10,7,1,'#ffffff55');
+  r(10,12,5,1,'#ffffff33');
+  r(10,14,6,1,'#ffffff22');
+  // monitor stand
+  r(12,17,3,1,'#0d1420');
+  r(11,17,5,1,'#1a2a40');
+
+  // --- KEYBOARD ---
+  r(3,17,6,1,'#1e2d46');
+  row(17,[4,5,6,7],'#283d5e');
+
+  // --- PROPS ---
+  const hasVideo  = /vdo|video|reel|motion/i.test(tasks);
+  const hasCopy   = /copy|content plan|article|seo/i.test(tasks);
+  const hasWeb    = /web|website|landing/i.test(tasks);
+  const hasGraphic= /graphic|banner|poster|design/i.test(tasks);
+  const hasPhoto  = /shoot|photo/i.test(tasks);
+
+  if(hasCopy){
+    // notepad stack left of keyboard
+    r(2,13,4,4,'#e8ecf4'); r(2,13,4,1,'#b0b8cc');
+    row(14,[2,3,4,5],'#8899aa');row(15,[2,4],'#8899aa');
+  }
+  if(hasVideo){
+    // clapperboard top-left
+    r(2,12,5,4,'#111');r(2,12,5,1,'#eee');
+    row(12,[2,4],'#111');p(3,12,'#eee');
+  }
+  if(hasWeb){
+    // browser icon right of screen
+    r(20,12,4,4,'#0a1628');r(20,12,4,1,'#3366cc');
+    p(21,13,'#5588ff');p(22,13,'#5588ff');
+  }
+  if(hasPhoto){
+    // camera left
+    r(2,13,5,4,'#1a1a2e');r(3,14,3,2,'#88aaee');
+    r(3,15,3,1,'#aaccff');
+  }
+  if(hasGraphic||(!hasVideo&&!hasCopy&&!hasWeb&&!hasPhoto)){
+    // color dots / palette
+    p(2,14,'#ff4444');p(3,14,'#44ff88');p(4,14,'#4488ff');
+    p(2,15,'#ffff44');p(3,15,'#ff88ff');p(4,15,'#44eeff');
+  }
+
+  // --- COFFEE CUP (right) ---
+  r(21,14,2,3,'#c97a30');r(21,14,2,1,'#e89a50');p(23,15,'#c97a30');
+
+  // --- CHAIR ---
+  r(8,20,11,2,'#16253a');
+  r(7,13,1,8,'#1a2e48');r(19,13,1,8,'#1a2e48');
+  row(13,[...Array(13).keys()].map(i=>i+7),'#1e3556');
+
+  // sitting legs
+  r(9,20,3,2,'#1a2a40');r(15,20,3,2,'#1a2a40');
+  r(8,22,4,1,'#111c2d');r(15,22,4,1,'#111c2d');
+
+  // --- BODY ---
+  r(9,14,9,6,shirtCol);
+  // arms
+  r(7,14,2,4,shirtCol); r(18,14,2,4,shirtCol);
+  // hands
+  r(6,18,2,1,SK); r(18,18,2,1,SK);
+
+  // --- HEAD ---
+  r(9,6,9,8,SK);
+  // eyes
+  p(11,9,'#1a1524');p(15,9,'#1a1524');
+  p(11,8,'#ffffff');p(15,8,'#ffffff');
+  // nose
+  p(13,10,'#d4906a');
+  // mouth
+  p(11,12,'#c07858');p(12,12,'#bf6848');p(13,12,'#bf6848');p(14,12,'#c07858');
+  // blush
+  p(10,11,'#ffbbaa55');p(16,11,'#ffbbaa55');
+  // neck
+  r(12,14,3,2,SK);
+
+  // --- HAIR ---
+  if(style===0){
+    // short straight
+    r(9,3,9,5,mainColor);
+    r(8,5,1,4,mainColor);r(18,5,1,4,mainColor);
+    row(3,[9,10,11,12,13,14,15,16,17],hairDark);
+  } else if(style===1){
+    // medium wavy long
+    r(9,3,9,6,mainColor);
+    r(8,5,1,5,mainColor);r(18,5,1,5,mainColor);
+    row(3,[9,11,13,15,17],hairDark);
+    r(8,9,1,5,mainColor);r(18,9,1,5,mainColor);
+    p(8,14,hairDark);p(18,14,hairDark);
+  } else if(style===2){
+    // hat + thick hair
+    r(8,2,11,5,mainColor);
+    r(7,4,1,4,mainColor);r(19,4,1,4,mainColor);
+    r(7,2,13,1,hairDark);r(9,1,9,2,hairDark);
+    row(2,[7,8,18,19],hairLight);
+  } else if(style===3){
+    // curly + glasses
+    r(9,3,9,6,mainColor);
+    r(8,4,1,5,mainColor);r(18,4,1,5,mainColor);
+    // curly texture
+    p(9,3,hairLight);p(11,2,hairLight);p(13,2,hairLight);p(16,3,hairLight);
+    p(9,2,mainColor);p(10,2,mainColor);p(12,2,mainColor);p(15,2,mainColor);
+    // glasses frames
+    r(10,9,3,2,'#aabbdd');r(14,9,3,2,'#aabbdd');
+    p(13,9,'#6677aa');p(9,9,'#6677aa');p(17,9,'#6677aa');
+  } else {
+    // twin buns + pigtails
+    r(9,4,9,6,mainColor);
+    r(8,5,1,4,mainColor);r(18,5,1,4,mainColor);
+    // buns
+    r(8,3,3,2,mainColor);r(16,3,3,2,mainColor);
+    p(8,2,hairLight);p(9,2,hairLight);p(16,2,hairLight);p(17,2,hairLight);
+    // long pigtails
+    r(8,10,1,6,mainColor);r(18,10,1,6,mainColor);
+    p(8,16,hairDark);p(18,16,hairDark);
+  }
+
+  // --- SCREEN GLOW overlay ---
+  ctx.save();
+  ctx.globalAlpha=Math.min(0.4, 0.1+ratio*0.35);
+  ctx.shadowColor=glowCol;
+  ctx.shadowBlur=10*S;
+  ctx.fillStyle=glowCol+'44';
+  ctx.fillRect(8*S,8*S,11*S,9*S);
+  ctx.restore();
+}
+
+function renderPixelGrid(){
+  const wl=getWL();
+  const grid=document.getElementById('pixel-grid');
+  grid.innerHTML='';
+
+  STAFF.forEach(s=>{
+    const wlData=wl[s.name]||{hrs:0,clients:new Set(),tasks:[]};
+    const ratio=wlData.hrs/TH();
+    const st=status(ratio);
+    const clientStr=[...wlData.clients].slice(0,3).join(', ')+(wlData.clients.size>3?` +${wlData.clients.size-3}`:'');
+
+    // --- Build full card DOM without innerHTML overwrite ---
+    const card=document.createElement('div');
+    card.className='pixel-card';
+    card.onclick=()=>goStaff(s.name);
+
+    // Scene container
+    const scene=document.createElement('div');
+    scene.className='pixel-scene';
+
+    // Task bubbles
+    const bubbleWrap=document.createElement('div');
+    bubbleWrap.className='task-bubbles';
+    const topTasks=wlData.tasks.slice(0,2);
+    topTasks.forEach(t=>{
+      const b=document.createElement('div');
+      b.className='task-bubble';
+      b.style.cssText=`background:${s.color}22;border:1px solid ${s.color}55;color:${s.color}`;
+      b.textContent=t.length>13?t.slice(0,12)+'…':t;
+      bubbleWrap.appendChild(b);
+    });
+    if(topTasks.length===1) bubbleWrap.insertBefore(document.createElement('div'),bubbleWrap.firstChild);
+    scene.appendChild(bubbleWrap);
+
+    // Canvas — append FIRST, then draw
+    const canvas=document.createElement('canvas');
+    canvas.className='pixel-canvas';
+    scene.appendChild(canvas);
+    card.appendChild(scene);
+
+    // Info section
+    const info=document.createElement('div');
+    info.className='pixel-info';
+    info.innerHTML=`
+      <div class="pixel-name">${s.name}</div>
+      <div class="pixel-meta">
+        <div class="pixel-pct" style="color:${s.color}">${Math.round(ratio*100)}%</div>
+        <span class="pixel-status ${st.cls}">${st.lbl}</span>
+      </div>
+      <div class="pixel-bar-track"><div class="pixel-bar-fill" style="width:${Math.min(ratio*100,100)}%;background:${s.color}"></div></div>
+      <div class="pixel-clients">${clientStr||'ยังไม่มี client'}</div>
+    `;
+    card.appendChild(info);
+    grid.appendChild(card);
+
+    // Draw AFTER card is in DOM
+    drawChar(canvas, s, wlData);
+  });
+}
+
+// ── DASHBOARD ──
+function renderDash(){
+  const wl=getWL();const th=TH();
+  const staffList=STAFF.map(s=>s.name);
+  const over=staffList.filter(s=>wl[s]&&wl[s].hrs/th>0.95).length;
+  const clients=new Set(DATA.map(r=>r.client).filter(Boolean)).size;
+  const totalH=staffList.reduce((s,k)=>s+(wl[k]?wl[k].hrs:0),0);
+
+  document.getElementById('stats-grid').innerHTML=`
+    <div class="stat-card" style="--accent-color:var(--accent)"><div class="stat-label">CC Staff</div><div class="stat-value">${STAFF.length}</div><div class="stat-sub">Active members</div></div>
+    <div class="stat-card" style="--accent-color:var(--accent2)"><div class="stat-label">Clients</div><div class="stat-value">${clients}</div><div class="stat-sub">Assigned clients</div></div>
+    <div class="stat-card" style="--accent-color:var(--accent3)"><div class="stat-label">Total Hours</div><div class="stat-value">${totalH.toFixed(0)}</div><div class="stat-sub">Across all CC staff · ${th}h/person</div></div>
+    <div class="stat-card" style="--accent-color:${over>0?'var(--danger)':'var(--accent3)'}"><div class="stat-label">Overloaded</div><div class="stat-value" style="color:${over>0?'var(--danger)':'var(--accent3)'}">${over}</div><div class="stat-sub">Staff at >95% capacity</div></div>
+  `;
+
+  renderPixelGrid();
+
+  const sortedS=STAFF.map(s=>s.name).filter(n=>wl[n]).sort((a,b)=>wl[b].hrs-wl[a].hrs);
+  document.getElementById('mini-bars').innerHTML=sortedS.map(s=>{
+    const ratio=wl[s].hrs/th;const p=Math.min(ratio*100,100);
+    return `<div class="bar-row"><div class="bar-dot" style="background:${C(s)}"></div><div class="bar-name">${s.replace('CC - ','')}</div><div class="bar-track"><div class="bar-fill" style="width:${p}%;background:${C(s)}" data-v="${Math.round(ratio*100)}%"></div></div></div>`;
+  }).join('');
+
+  const cm={};DATA.forEach(r=>{if(r.client)cm[r.client]=(cm[r.client]||0)+calcHrs(r);});
+  const topC=Object.entries(cm).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  const maxC=topC[0]?.[1]||1;
+  document.getElementById('client-bars').innerHTML=topC.map(([c,v])=>
+    `<div class="bar-row"><div class="bar-name" style="width:110px">${c}</div><div class="bar-track"><div class="bar-fill" style="width:${(v/maxC)*100}%;background:var(--accent)" data-v="${v.toFixed(1)}h"></div></div></div>`
+  ).join('');
+
+  const top15=[...DATA].sort((a,b)=>calcHrs(b)-calcHrs(a)).slice(0,15);
+  document.getElementById('dash-tbody').innerHTML=top15.map(r=>{
+    const h=calcHrs(r);
+    const dStr=(r.deliverables||[]).filter(d=>d.qty>0).map(d=>`${d.qty}×${d.name}`).join(', ')||'—';
+    return `<tr><td>${chip(r.staff)}</td><td style="font-weight:500">${r.client||'—'}</td><td style="font-size:11px;color:var(--text2);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.task||'—'}</td><td style="font-size:10px;color:var(--text3);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${dStr}</td><td><span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text2)">${h>0?h.toFixed(1)+'h':'—'}</span></td><td>${pill(calcRatio(r))}</td></tr>`;
+  }).join('');
+}
+
+// ── WORKLOAD ──
+function renderWL(){
+  const wl=getWL();const th=TH();
+  const sorted=Object.entries(wl).sort((a,b)=>b[1].hrs-a[1].hrs);
+  document.getElementById('wl-list').innerHTML=sorted.map(([s,d])=>{
+    const ratio=d.hrs/th;const st=status(ratio);const p=Math.min(ratio*100,100);
+    return `<div class="wl-card" onclick="goStaff('${s}')">
+      <div class="wl-head"><div class="wl-left"><div class="bar-dot" style="background:${C(s)};width:10px;height:10px"></div><div class="wl-name">${s}</div><span class="status-badge ${st.cls}">${st.lbl}</span></div><div class="wl-pct" style="color:${C(s)}">${Math.round(ratio*100)}%</div></div>
+      <div class="wl-bar-track"><div class="wl-bar" style="width:${p}%;background:${C(s)}"></div></div>
+      <div class="wl-foot"><div class="wl-tags">${[...d.clients].slice(0,8).map(c=>`<span class="wl-tag">${c}</span>`).join('')}${d.clients.size>8?`<span class="wl-tag">+${d.clients.size-8}</span>`:''}</div><div class="wl-hrs">${d.hrs.toFixed(1)} / ${th} hrs</div></div>
+    </div>`;
+  }).join('');
+}
+function goStaff(s){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-assignments').classList.add('active');
+  document.querySelectorAll('.nav-item')[2].classList.add('active');
+  document.getElementById('f-staff').value=s;renderAssign();
+}
+
+// ── ASSIGNMENTS ──
+function buildStaffSel(selId,cur){
+  document.getElementById(selId).innerHTML=`<option value="">Select...</option>`+STAFF.map(s=>`<option ${s.name===cur?'selected':''}>${s.name}</option>`).join('');
+}
+function renderAssign(){
+  const cur=document.getElementById('f-staff')?.value||'';
+  document.getElementById('f-staff').innerHTML='<option value="">All Staff</option>'+STAFF.map(s=>`<option ${s.name===cur?'selected':''}>${s.name}</option>`).join('');
+  const svs=[...new Set(DATA.map(r=>r.service).filter(Boolean))].sort();
+  document.getElementById('f-svc').innerHTML='<option value="">All Services</option>'+svs.map(s=>`<option>${s}</option>`).join('');
+  document.getElementById('cl-list').innerHTML=[...new Set(DATA.map(r=>r.client).filter(Boolean))].sort().map(c=>`<option value="${c}">`).join('');
+  filterTable();
+}
+function filterTable(){
+  const q=(document.getElementById('srch')?.value||'').toLowerCase();
+  const fs=document.getElementById('f-staff')?.value||'';
+  const fv=document.getElementById('f-svc')?.value||'';
+  const rows=DATA.filter(r=>{
+    if(fs&&r.staff!==fs)return false;if(fv&&r.service!==fv)return false;
+    if(q&&!((r.client||'').toLowerCase().includes(q)||(r.task||'').toLowerCase().includes(q)||(r.staff||'').toLowerCase().includes(q)))return false;
+    return true;
+  });
+  document.getElementById('count-lbl').textContent=rows.length+' records';
+  document.getElementById('assign-tbody').innerHTML=rows.length?rows.map(r=>{
+    const h=calcHrs(r);const ratio=calcRatio(r);const isMan=r.manualAlloc!=null;
+    const dLines=(r.deliverables||[]).filter(d=>d.qty>0).map(d=>`${d.qty}× ${d.name} (${d.hrsEach}h/ชิ้น = ${(d.qty*d.hrsEach).toFixed(1)}h)`).join(' · ');
+    return `<tr><td>${chip(r.staff)}</td><td style="font-weight:500">${r.client||'—'}</td><td style="font-size:11px;color:var(--text2)">${r.am||'—'}</td>
+      <td><div style="font-size:12px;font-weight:500">${r.task||'—'}</div>${dLines?`<div class="deliv-detail">${dLines}</div>`:''}${isMan?'<div style="font-size:10px;color:var(--warn);margin-top:2px">⚙ manual</div>':''}</td>
+      <td><span class="svc-badge">${r.service.split(' - ')[1]||r.service}</span></td>
+      <td style="font-family:'DM Mono',monospace;font-size:11px;color:${h>0?'var(--text2)':'var(--text3)'};">${h>0?h.toFixed(1)+'h':'—'}</td>
+      <td>${pill(ratio)}</td>
+      <td><div style="display:flex;gap:4px"><button class="btn btn-ghost btn-sm" onclick="editRec(${r.id})">Edit</button><button class="btn btn-danger btn-sm" onclick="delRec(${r.id})">Del</button></div></td>
+    </tr>`;
+  }).join(''):`<tr><td colspan="8"><div class="empty">No records found</div></td></tr>`;
+}
+
+// ── ADD STAFF ──
+let selectedColor=PALETTE[0];
+function openAddStaff(){
+  selectedColor=PALETTE[Math.floor(Math.random()*PALETTE.length)];
+  document.getElementById('ns-swatches').innerHTML=PALETTE.map(c=>`<div class="swatch${c===selectedColor?' selected':''}" style="background:${c}" onclick="pickSwatch(this,'${c}')"></div>`).join('');
+  document.getElementById('ns-name').value='CC - ';
+  document.getElementById('staff-overlay').classList.add('open');
+}
+function pickSwatch(el,c){selectedColor=c;document.querySelectorAll('.swatch').forEach(s=>s.classList.remove('selected'));el.classList.add('selected');}
+function closeStaffModal(){document.getElementById('staff-overlay').classList.remove('open');}
+document.getElementById('staff-overlay').addEventListener('click',function(e){if(e.target===this)closeStaffModal();});
+function saveNewStaff(){
+  const name=document.getElementById('ns-name').value.trim();
+  if(!name){toast('กรุณาใส่ชื่อ Staff',true);return;}
+  if(STAFF.find(s=>s.name===name)){toast('มี Staff นี้อยู่แล้ว',true);return;}
+  STAFF.push({name,color:selectedColor,style:parseInt(document.getElementById('ns-style').value)||0});
+  closeStaffModal();toast(`Added ${name} 🎮`);refreshActive();
+}
+
+// ── ASSIGNMENT MODAL ──
+function addRow(name='',qty='',hrsEach=''){
+  const id=++rowCnt;const el=document.createElement('div');el.className='drow';el.id='dr-'+id;
+  el.innerHTML=`<input type="text" placeholder="เช่น Static Post, VDO, Banner" value="${name}" oninput="recalcModal()"><input type="number" placeholder="0" min="0" value="${qty}" oninput="recalcModal()"><input type="number" placeholder="ชม." min="0" step="0.25" value="${hrsEach}" oninput="recalcModal()"><button class="drow-del" onclick="removeRow(${id})">✕</button>`;
+  document.getElementById('drows').appendChild(el);recalcModal();
+}
+function removeRow(id){document.getElementById('dr-'+id)?.remove();recalcModal();}
+function getRows(){const rows=[];document.querySelectorAll('.drow').forEach(r=>{const ins=r.querySelectorAll('input');rows.push({name:ins[0].value.trim(),qty:parseFloat(ins[1].value)||0,hrsEach:parseFloat(ins[2].value)||0});});return rows;}
+function recalcModal(){
+  const rows=getRows();const th=TH();const hrs=rows.reduce((s,d)=>s+d.qty*d.hrsEach,0);const ratio=hrs/th;const p=Math.round(ratio*100);
+  const parts=rows.filter(d=>d.qty>0&&d.hrsEach>0).map(d=>`(${d.qty} × ${d.hrsEach}h)`);
+  document.getElementById('ar-formula').innerHTML=parts.length?parts.join(' + ')+` = <b>${hrs.toFixed(1)} hrs</b> ÷ <b>${th} hrs/เดือน</b>`:'ยังไม่มีรายการ';
+  document.getElementById('ar-pct').textContent=p+'%';document.getElementById('ar-pct').style.color=allocColor(ratio);
+  document.getElementById('ar-hrs').textContent=hrs.toFixed(1)+' hours';
+}
+function toggleOverride(){document.getElementById('manual-block').classList.toggle('show',document.getElementById('ov-chk').checked);}
+function openModal(id=null){
+  editId=id;rowCnt=0;
+  document.getElementById('m-title').textContent=id?'Edit Assignment':'Add Assignment';
+  document.getElementById('drows').innerHTML='';document.getElementById('ov-chk').checked=false;document.getElementById('manual-block').classList.remove('show');
+  buildStaffSel('f-st',id?DATA.find(x=>x.id===id)?.staff||'':'');
+  if(id){
+    const r=DATA.find(x=>x.id===id);
+    document.getElementById('f-cl').value=r.client||'';document.getElementById('f-am').value=r.am||'';
+    document.getElementById('f-sv').value=r.service||'';document.getElementById('f-tk').value=r.task||'';
+    (r.deliverables||[]).forEach(d=>addRow(d.name,d.qty,d.hrsEach));
+    if(r.manualAlloc!=null){document.getElementById('ov-chk').checked=true;document.getElementById('manual-block').classList.add('show');document.getElementById('f-man').value=r.manualAlloc;}
+  }else{
+    ['f-cl','f-am','f-tk'].forEach(i=>document.getElementById(i).value='');
+    document.getElementById('f-sv').value='CC - Content Development';addRow();
+  }
+  recalcModal();document.getElementById('overlay').classList.add('open');
+}
+function closeModal(){document.getElementById('overlay').classList.remove('open');editId=null;}
+document.getElementById('overlay').addEventListener('click',function(e){if(e.target===this)closeModal();});
+function saveRec(){
+  const staff=document.getElementById('f-st').value;const client=document.getElementById('f-cl').value.trim();
+  if(!staff||!client){toast('Please fill in Staff and Client',true);return;}
+  const isMan=document.getElementById('ov-chk').checked;
+  const rec={id:editId||nextId++,staff,client,am:document.getElementById('f-am').value.trim(),service:document.getElementById('f-sv').value,task:document.getElementById('f-tk').value.trim(),deliverables:getRows(),manualAlloc:isMan?parseFloat(document.getElementById('f-man').value):null};
+  if(editId){DATA[DATA.findIndex(x=>x.id===editId)]=rec;toast('Updated ✓');}
+  else{DATA.push(rec);toast('Added ✓');}
+  closeModal();filterTable();
+}
+function editRec(id){openModal(id);}
+function delRec(id){if(!confirm('Delete?'))return;DATA=DATA.filter(x=>x.id!==id);toast('Deleted');filterTable();}
+function toast(msg,err=false){const el=document.createElement('div');el.className='toast'+(err?' err':'');el.textContent=msg;document.getElementById('toasts').appendChild(el);setTimeout(()=>el.remove(),3000);}
+
+// INIT
+document.getElementById('cfg-total').textContent=TH();
+renderDash();
+</script>
+</body>
+</html>
